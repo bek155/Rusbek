@@ -2,20 +2,33 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root={innerHTML:''},balance={textContent:''},toast={style:{}},db={};const location={hash:'#home'};
 let mockSession=null,mockMode='guest';const auth={session:()=>mockSession,mode:()=>mockMode,read:(k,d)=>db[k]===undefined?d:JSON.parse(db[k]),write:(k,v)=>db[k]=JSON.stringify(v),logout(){mockSession=null;mockMode=null},guest(){mockSession=null;mockMode='guest'}};
 const context=vm.createContext({window:{RB_AUTH:auth,addEventListener(){}},document:{body:{classList:{toggle(){}}},querySelector:s=>s==='#app'?root:s==='#balance'?balance:toast,querySelectorAll:()=>[],addEventListener(){}},navigator:{},location,localStorage:{getItem:k=>db[k],setItem:(k,v)=>db[k]=v},setTimeout:()=>0,clearTimeout(){},console});
-for(const file of ['data.js','app.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
+for(const file of ['data.js','course_v3.js','app.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
 const run=s=>vm.runInContext(s,context);
-assert.equal(run('lessons.length'),12);assert.equal(run('words.length'),100);assert.equal(run('new Set(words.map(w=>w.ru)).size'),100);
-assert.match(root.innerHTML,/Salom!/);run("location.hash='#lesson/1';render()");assert.match(root.innerHTML,/Salomlashish/);
-run("location.hash='#flash/1';render();flash.flipped=true;render()");assert.match(root.innerHTML,/salom/);
-run("location.hash='#quiz/1';render();for(let i=0;i<8;i++){answer(test.questions[test.idx].w.uz);answer(test.questions[test.idx].w.uz);test.idx++;test.answered=false;render()}");
-assert.equal(run('state.completed[1]'),100);assert.equal(run('state.coins'),16);
-run("startTest('quiz','1');answer(test.questions[0].w.uz)");assert.equal(run('state.coins'),16);
-run("startTest('quiz','1');answer('bad answer')");assert.equal(run('Object.values(state.mistakes).filter(Boolean).length'),1);
-run("location.hash='#quiz/mistakes';render();answer(test.questions[0].w.uz)");assert.equal(run('state.coins'),16);assert.equal(run('Object.values(state.mistakes).filter(Boolean).length'),0);
-run("location.hash='#spelling/2';render();answer(test.questions[0].w.ru)");assert.equal(run('test.score'),1);
+assert.equal(run('lessons.length'),25);assert.equal(run('words.length'),268);assert.equal(run('new Set(words.map(w=>w.ru)).size'),268);
+assert.equal(run('lessons.filter(l=>l.full).length'),5);assert.equal(run('lessons.filter(l=>l.planned).length'),13);
+assert.match(root.innerHTML,/Salom!/);run("location.hash='#lessons';render()");assert.equal((root.innerHTML.match(/data-go="lesson\//g)||[]).length,25);
+for(let id=1;id<=5;id++){
+ run('location.hash="#lesson/'+id+'";render()');assert.equal((root.innerHTML.match(/class="lesson section-row"/g)||[]).length,7);
+ for(const slug of ['theory','topic','mandatory','practice']){run('location.hash="#section/'+id+'/'+slug+'";render()');assert.ok(root.innerHTML.length>300)}
+ assert.equal(run('pool("'+id+'-m").length'),30);assert.equal(run('pool("'+id+'-t").length'),12);
+ for(const [mode,n] of [['topicquiz',12],['mandatoryquiz',30],['practicequiz',5],['quiz',30]]){
+  run('location.hash="#'+mode+'/'+id+'";render()');assert.equal(run('test.questions.length'),n);assert.equal(run('new Set(test.questions.map(q=>q.w.ru)).size'),n);
+  assert.equal(run('test.questions.every(q=>q.options.length===4&&new Set(q.options.map(norm)).size===4&&q.options.includes(q.w.uz))'),true);
+ }
+}
+run("location.hash='#lesson/1';render()");assert.match(root.innerHTML,/Salomlashish/);
+run("location.hash='#flash/1-t';render();flash.flipped=true;render()");assert.match(root.innerHTML,/salom/);
+run("location.hash='#mandatoryquiz/1';render();for(let i=0;i<30;i++){answer(test.questions[test.idx].w.uz);answer(test.questions[test.idx].w.uz);test.idx++;test.answered=false;render()}");
+assert.equal(run('state.completed["mandatory:1"]'),100);assert.equal(run('state.coins'),60);assert.equal(run('completed()'),0);
+run("startTest('mandatoryquiz','1');answer(test.questions[0].w.uz)");assert.equal(run('state.coins'),60);
+run("startTest('mandatoryquiz','1');answer('bad answer')");assert.equal(run('Object.values(state.mistakes).filter(Boolean).length'),1);
+run("location.hash='#quiz/mistakes';render();answer(test.questions[0].w.uz)");assert.equal(run('state.coins'),60);assert.equal(run('Object.values(state.mistakes).filter(Boolean).length'),0);
+run("location.hash='#quiz/1';render();for(let i=0;i<30;i++){answer(test.questions[test.idx].w.uz);test.idx++;test.answered=false;render()}");assert.equal(run('state.completed[1]'),100);assert.equal(run('state.completed["final:1"]'),100);assert.equal(run('completed()'),1);assert.equal(run('state.coins'),120);
+run("location.hash='#spelling/2-m';render();answer(test.questions[0].w.ru)");assert.equal(run('test.score'),1);assert.equal(run('state.coins'),122);
+run("location.hash='#lesson/25';render()");assert.match(root.innerHTML,/Tayyorlanmoqda/);
 run("state.name='<script>';save();location.hash='#home';render()");assert.match(root.innerHTML,/&lt;script&gt;/);assert.equal(run('load().name'),'<script>');
 mockMode=null;run('render()');assert.match(root.innerHTML,/Yagona BEK hisob/);mockMode='guest';
-assert.equal(run("accountKey()"),'rusbek-v1-state');mockSession={uid:'account-a',name:'A',email:'a@example.test'};mockMode='account';run('switchAccount()');assert.equal(run('state.coins'),0);assert.equal(run('accountKey()'),'rusbek-v2-state:account-a');run("state.earned['quiz:привет']=true;save()");assert.equal(run('state.coins'),2);mockSession={uid:'account-b',name:'B',email:'b@example.test'};run('switchAccount()');assert.equal(run('state.coins'),0);mockSession={uid:'account-a',name:'A',email:'a@example.test'};run('switchAccount()');assert.equal(run('state.coins'),2);mockSession=null;mockMode='guest';run('switchAccount()');assert.equal(run('state.coins'),18);
-for(const page of ['home','lessons','lesson/2','level/A2','dictionary','arena','arenaquiz/all','progress','profile','match/3','spelling/3','quiz/3']){run('location.hash='+JSON.stringify('#'+page)+';render()');assert.ok(root.innerHTML.length>80)}
-const manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));assert.equal(manifest.display,'standalone');for(const i of manifest.icons)assert.ok(fs.existsSync(i.src));const sw=fs.readFileSync('sw.js','utf8');for(const f of ['index.html','data.js','app.js','auth.js','style.css','manifest.webmanifest',...manifest.icons.map(i=>i.src)])assert.ok(sw.includes('./'+f));
-console.log('PASS: 12 lessons, 100 unique words, rendering, flashcards, test scores, duplicate reward prevention, mistakes, spelling, persistence, escaping, 12 routes, install manifest and offline asset list.');
+assert.equal(run("accountKey()"),'rusbek-v1-state');mockSession={uid:'account-a',name:'A',email:'a@example.test'};mockMode='account';run('switchAccount()');assert.equal(run('state.coins'),0);assert.equal(run('accountKey()'),'rusbek-v2-state:account-a');run("state.earned['quiz:привет']=true;save()");assert.equal(run('state.coins'),2);mockSession={uid:'account-b',name:'B',email:'b@example.test'};run('switchAccount()');assert.equal(run('state.coins'),0);mockSession={uid:'account-a',name:'A',email:'a@example.test'};run('switchAccount()');assert.equal(run('state.coins'),2);mockSession=null;mockMode='guest';run('switchAccount()');assert.equal(run('state.coins'),122);
+for(const page of ['home','lessons','lesson/2','lesson/6','level/A2','dictionary','arena','arenaquiz/all','progress','profile','match/3-m','spelling/3-t','quiz/3']){run('location.hash='+JSON.stringify('#'+page)+';render()');assert.ok(root.innerHTML.length>80)}
+const manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));assert.equal(manifest.display,'standalone');for(const i of manifest.icons)assert.ok(fs.existsSync(i.src));const sw=fs.readFileSync('sw.js','utf8');for(const f of ['index.html','data.js','course_v3.js','app.js','auth.js','style.css','manifest.webmanifest',...manifest.icons.map(i=>i.src)])assert.ok(sw.includes('./'+f));
+console.log('PASS: 25 topics, 5 complete seven-section lessons, 268 unique words, 30 mandatory words and 30 final questions per lesson, progress & rewards, account isolation, old routes and offline assets.');
