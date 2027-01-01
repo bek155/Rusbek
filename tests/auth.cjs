@@ -11,6 +11,7 @@ assert.equal(auth.session().uid,'user-a');assert.equal(auth.mode(),'account');as
 assert.match(calls[0].url,/auth\/v1\/token\?grant_type=password/);
 response={body:{earned:{'quiz:привет':true}}};await auth.sync({earned:{'quiz:привет':true}});
 assert.match(calls[1].url,/rest\/v1\/rpc\/rusbek_sync_v2/);assert.equal(calls[1].opts.headers.Authorization,'Bearer test-access');
+response={body:{balance:-20,ack:['test-id']}};await auth.rewardClaim([{id:'test-id'}]);assert.match(calls[2].url,/rusbek_reward_claim_v9/);assert.equal(calls[2].opts.headers.Authorization,'Bearer test-access');
 auth.logout();assert.equal(auth.mode(),null);assert.equal(data['rusbek-v2-session'],undefined);auth.guest();assert.equal(auth.mode(),'guest');
 response={body:{user:{id:'user-b'}}};assert.equal(await auth.signup('Tester','user@example.test','mock-password'),null);
 assert.equal(auth.session(),null);

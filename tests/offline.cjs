@@ -8,11 +8,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
  let claimed=false,skip=false;const self={registration:{scope},clients:{async claim(){claimed=true}},skipWaiting(){skip=true},addEventListener(n,fn){event[n]=fn}};
  vm.runInNewContext(fs.readFileSync('sw.js','utf8'),{self,caches,fetch:async()=>{throw Error('offline')}});
  let p;event.install({waitUntil(x){p=x}});await p;
- assert.ok(cacheMap.has('rusbek-v8'));assert.ok(cacheMap.get('rusbek-v8').size>=20);
+ assert.ok(cacheMap.has('rusbek-v9'));assert.ok(cacheMap.get('rusbek-v9').size>=20);
  event.message({data:'SKIP_WAITING'});assert.equal(skip,true);
  event.activate({waitUntil(x){p=x}});await p;assert.equal(claimed,true);assert.equal(cacheMap.has('rusbek-v6'),false);assert.equal(cacheMap.has('other-app'),true);
- for(const f of ['index.html','app.js','marra.js','a2-builder.js',...Array.from({length:7},(_,i)=>'a2-0'+(i+1)+'.js')]){
+ for(const f of ['index.html','app.js','rewards.js','marra.js','a2-builder.js',...Array.from({length:7},(_,i)=>'a2-0'+(i+1)+'.js')]){
  event.fetch({request:{method:'GET',url:scope+f,mode:f==='index.html'?'navigate':'same-origin'},respondWith(x){p=x}});assert.equal(await p,fs.readFileSync(f,'utf8'));
  }
- console.log('PASS: v8 service worker asset install, old-cache cleanup and offline navigation/script retrieval (mock Cache API).');
+ console.log('PASS: v9 service worker asset install, old-cache cleanup and offline navigation/script retrieval (mock Cache API).');
 })().catch(e=>{console.error(e);process.exitCode=1});

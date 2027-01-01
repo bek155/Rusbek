@@ -1,0 +1,26 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+(async()=>{
+ const db={},requests=[];let user=null,fail=false,serverBalance=-10;
+ const auth={session:()=>user,read:(k,d)=>db[k]===undefined?d:JSON.parse(db[k]),write:(k,v)=>db[k]=JSON.stringify(v),rewardClaim:async batch=>{requests.push(batch);if(fail)throw Error('offline');serverBalance+=batch.length;return {balance:serverBalance,credited:0,ack:batch.map(e=>e.id)}}};
+ const c=vm.createContext({window:{RB_AUTH:auth},Date,console});vm.runInContext(fs.readFileSync('rewards.js','utf8'),c);const r=c.window.RB_REWARDS,w={ru:'привет',uz:'salom',rewardId:'w:1:t:0'};
+ assert.equal(r.record('quiz',w.rewardId,w.uz,{correct:true,word:w,base:0}),1);
+ assert.equal(r.record('quiz',w.rewardId,w.uz,{correct:true,word:w,base:0}),0);
+ assert.equal(r.record('final',w.rewardId,w.uz,{correct:true,word:w,base:0}),3);
+ assert.equal(r.record('quiz',w.rewardId,'bad',{correct:false,word:w,base:0}),-1);
+ assert.equal(r.record('quiz',w.rewardId,'bad',{correct:false,word:w,base:0}),-1);
+ assert.equal(r.record('card',w.rewardId,w.uz,{correct:true,word:w,base:0}),1);
+ assert.equal(r.record('card',w.rewardId,w.uz,{correct:true,word:w,base:0}),0);
+ const pairs=Array.from({length:12},(_,i)=>({item:'w:1:t:'+i,answer:'test'}));
+ assert.equal(r.record('match','1-t','',{correct:true,pairs,base:0}),5);
+ assert.equal(r.record('match','1-t','',{correct:true,pairs,base:0}),0);
+ assert.equal(r.balance(0),8);
+ for(let i=0;i<20;i++)r.record('quiz',w.rewardId,'bad',{correct:false,word:w,base:0});
+ assert.equal(r.balance(0),0);
+ user={uid:'a'};
+ assert.equal(r.record('quiz',w.rewardId,'bad',{correct:false,word:w,base:0}),null);assert.equal(r.pendingCount(),1);
+ fail=true;await assert.rejects(r.flush());assert.equal(r.pendingCount(),1);const oldId=requests[0][0].id;
+ fail=false;const result=await r.flush();assert.equal(result.balance,-9);assert.equal(requests[1][0].id,oldId);assert.equal(r.pendingCount(),0);
+ assert.equal(Object.hasOwn(requests[1][0],'delta'),false);assert.equal(requests[1][0].answer,'bad');
+ r.record('final',w.rewardId,w.uz,{correct:true,word:w});user={uid:'b'};assert.equal(r.pendingCount(),0);user={uid:'a'};assert.equal(r.pendingCount(),1);user=null;assert.equal(r.balance(0),0);
+ console.log('PASS: +1/+3, wrong -1, card/match dedup, guest floor, signed event queue, offline replay and account isolation.');
+})().catch(e=>{console.error(e);process.exitCode=1});

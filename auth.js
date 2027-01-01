@@ -20,8 +20,9 @@ window.RB_AUTH = (() => {
  async function token(){if(!session)throw Error('Hisobga kiring.');if(session.expires_at>Date.now()+60000)return session.access_token;if(refreshing)return refreshing;const e=epoch,rt=session.refresh_token;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:rt}).then(d=>{if(e!==epoch)throw Error('Hisob o‘zgardi.');return store(d).access_token}).catch(err=>{if(e===epoch&&[400,401,403].includes(err.status)){session=null;remove(SESSION);remove(MODE);window.dispatchEvent(new Event('rb-auth-expired'))}throw err}).finally(()=>{refreshing=null});return refreshing}
  async function sync(patch){const t=await token();return request('/rest/v1/rpc/rusbek_sync_v2',{p_patch:patch},t)}
  async function marraSync(args){const t=await token();return request('/rest/v1/rpc/rusbek_marra_sync_v8',args,t)}
+ async function rewardClaim(events){const t=await token();return request('/rest/v1/rpc/rusbek_reward_claim_v9',{p_events:events},t)}
  async function marraRank(sort){const t=await token();return request('/rest/v1/rpc/rusbek_marra_rank_v8',{p_sort:sort},t)}
  function logout(){epoch++;session=null;remove(SESSION);remove(MODE)}
  function guest(){logout();write(MODE,'guest')}
- return {read,write,remove,session:()=>session,mode:()=>session?'account':read(MODE)==='guest'?'guest':null,login,signup,sync,marraSync,marraRank,logout,guest};
+ return {read,write,remove,session:()=>session,mode:()=>session?'account':read(MODE)==='guest'?'guest':null,login,signup,sync,marraSync,marraRank,rewardClaim,logout,guest};
 })();
