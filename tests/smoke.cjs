@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
 const ctx=await browser.newContext({viewport:{width:393,height:740},isMobile:true,hasTouch:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto('http://localhost:8765/');await page.waitForFunction(()=>navigator.serviceWorker.controller);assert.equal(await page.locator('h1').innerText(),'Salom!');
+await page.goto('http://localhost:8765/');await page.waitForFunction(()=>navigator.serviceWorker.controller);await page.getByRole('button',{name:'Mehmon sifatida kirish'}).click();assert.equal(await page.locator('h1').innerText(),'Salom!');
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 const data=await page.evaluate(()=>RB_LESSONS);assert.equal(data.length,12);assert.equal(data.flatMap(l=>l.words).length,100);assert.equal(new Set(data.flatMap(l=>l.words.map(w=>w[0]))).size,100);
 await page.getByRole('button',{name:'Darsni davom ettirish'}).click();await page.getByRole('button',{name:'Kartochkalar'}).click();await page.locator('[data-flip]').click();assert.match(await page.locator('[data-flip]').innerText(),/salom/);await page.getByRole('button',{name:'Bilaman'}).click();await page.getByRole('button',{name:'Orqaga'}).click();
